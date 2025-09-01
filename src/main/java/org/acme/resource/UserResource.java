@@ -6,6 +6,7 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
+import org.acme.dto.UserDTO;
 import org.acme.entity.User;
 import org.jboss.resteasy.reactive.RestResponse;
 
@@ -29,7 +30,20 @@ public class UserResource {
     }
 
     @POST
-    public Uni<RestResponse<User>> createUser(User user) {
+    public Uni<RestResponse<User>> createUser(UserDTO userDTO) {
+        User user = new User();
+        user.name = userDTO.name;
+        user.email = userDTO.email;
+
         return Panache.withTransaction(user::persist).replaceWith(RestResponse.status(RestResponse.Status.CREATED, user));
+    }
+
+    @DELETE
+    @Path("{id}")
+    public Uni<RestResponse<Void>> deleteById(@PathParam("id") Long id) {
+        return User.findById(id)
+                .onItem().ifNull().failWith(() -> new WebApplicationException("User not found", 404))
+                .flatMap(user -> Panache.withTransaction(user::delete))
+                .replaceWith(RestResponse.noContent());
     }
 }
